@@ -13,9 +13,9 @@ Sign up as a UK player and point out that prices switch to pounds. Paste a game,
 On the coach page, point to the countdown and the webhook lines in "Live Stripe activity". Click **"fast-forward 13 hours (miss the rush)"**: the badge turns to "Rush missed", and Deliver changes to "charge standard price only". Paste the review and click Deliver.
 The player's page shows the notes, a Stripe receipt link and "charged £12 instead of £16; the £4 rush fee was released automatically". In the dashboard: **£16 authorised, £12 captured**. "Partial capture: the coach was late, so the rush fee went back. Nobody had to ask." 
 
-**1:15 – 1:40 · The rule the software won't break**
+**1:20 – 1:40 · The rule the software won't break**
 Send a second game and click "fast-forward past the deadline". The status becomes "released", the player's page says they weren't charged, and Stripe shows **Canceled**.
 "After the deadline, even the coach can't charge. The server refuses."
 
 **1:40 – 1:55 · Close**
-"Customers, multi-currency Prices, Checkout, manual capture, webhooks and a Billing meter work together. Players only pay for reviews they get, and the academy gets paid the moment a coach delivers."
+"Customers, multi-currency Prices, Checkout, manual and partial capture, webhooks and a Billing meter work together. Players only pay for reviews they get, and the academy gets paid the moment a coach delivers."

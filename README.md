@@ -23,6 +23,17 @@ The academy sells its own coaching service to its own customers and is the merch
 6. **Billing meter**: every delivered review records a `chess_review_delivered` meter event for the player. This is the basis for a monthly club plan for heavy users.
 7. **Receipts**: the player gets the Stripe receipt link once charged.
 
+8. **Disputes API**: disputes are answered automatically with the delivered review as evidence (never for an undelivered one).
+9. **Coupons and promotion codes**: coach referral code `ARJUN50`, first orders only, capped redemptions.
+10. **Payment Links**: a booking link and QR code per coach, with manual capture and a game-link custom field.
+
+## Tests and evals
+```bash
+npm test                      # 11 unit tests: parsing, guardrails, partial capture, dispute evidence
+npm start & npm run evals     # 23 evals against the app and the Stripe sandbox, incl. trust-rule checks on every payment
+EVAL_BASE_URL=https://checkmate-reviews-production.up.railway.app npm run evals   # same checks on the live site
+```
+
 Stripe is the system of record: each review lives on its Payment Intent (status and metadata), so the app needs no database and survives restarts.
 
 ## Who pays and how much

@@ -53,7 +53,11 @@ Left: the live site (player). Right: `/coach.html`. Keep a Stripe dashboard tab 
 - ✅ **Built:** the hold, then charge on delivery, then auto-release, plus the late-charge refusal (the hard trust rule).
 - ✅ **Built:** five currencies with clean local prices; webhooks visible live; a Billing meter per review.
 - ✅ **Built and tested:** *late rush means the rush fee is dropped automatically*, using **partial capture** (`amount_to_capture`). A rush review delivered after 12 hours is charged the standard price, and Stripe releases the rush part of the hold. Tested: £8.00 authorised, £4.00 captured, £4.00 released.
-- 🟡 **Proposed, not built yet:** coach referral codes (Stripe promotion codes in Checkout).
+- ✅ **Built and tested: automatic dispute defence.** If a player tells their bank "I never got it", the delivered review is sent as evidence automatically (Disputes API). Tested with Stripe's dispute card: the dispute opened and evidence was submitted with no clicks. **Line: "The hold protects the player. The delivered review protects the coach."**
+- ✅ **Built:** coach referral code **ARJUN50** (50% off a first game; first orders only, capped redemptions).
+- ✅ **Built:** coach **booking link and QR code** (Payment Link) on the coach page, for WhatsApp, Instagram and tournament flyers. Same hold rules.
+- ✅ **Built:** paste a **Chess.com or Lichess link** or the PGN (validated move by move), the player's **rating and question**, and an **analysis-board link** for the coach.
+- ✅ **Tests:** 11 unit tests plus 23 evals, all passing on the live site. The evals check that the trust rules were never broken on any real payment in the sandbox.
 - If asked "what's next": a monthly club plan for frequent players, billed from the meter we already record; Chess.com/Lichess link import; an interactive board for the review.
 
 ## Likely judge questions

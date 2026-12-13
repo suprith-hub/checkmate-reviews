@@ -3,8 +3,10 @@
 // The rule the software enforces:
 //   - At checkout the card is only AUTHORISED (Payment Intent with capture_method=manual).
 //   - It is CAPTURED only when the coach delivers the annotated review.
-//   - If the review is not delivered by the deadline (48h, or 12h for rush), the authorisation is
-//     CANCELLED and the coach can no longer capture it, even by clicking Deliver.
+//   - Rush orders promise delivery in 12h. If a rush review arrives late, only the standard price is
+//     captured (PARTIAL CAPTURE) and the rush fee is released automatically.
+//   - If the review is not delivered within 48h, the authorisation is CANCELLED and the coach can no
+//     longer capture it, even by clicking Deliver.
 //
 // Stripe is the system of record: every review lives on its Payment Intent (status + metadata), so the
 // app keeps no database and survives restarts on any host.
@@ -130,7 +132,12 @@ const unchunk = (md, prefix) => {
   for (let i = 0; md[`${prefix}${i}`] !== undefined; i++) s += md[`${prefix}${i}`];
   return s;
 };
-const deadlineOf = (pi) => pi.created * 1000 + (pi.metadata.rush === 'true' ? RUSH_H : WINDOW_H) * HOUR;
+// Demo fast-forward is stored on the Payment Intent so every instance sees the same clock.
+const nowFor = (pi) => Date.now() + Number(pi.metadata.ff_hours || 0) * HOUR;
+const deadlineOf = (pi) => pi.created * 1000 + WINDOW_H * HOUR; // hard deadline: release after this
+const promiseOf = (pi) => pi.created * 1000 + (pi.metadata.rush === 'true' ? RUSH_H : WINDOW_H) * HOUR;
+const rushFeeOf = (pi) => (pi.metadata.rush === 'true' ? Number(pi.metadata.rush_amount || CATALOG.rush.amounts[pi.currency] || 0) : 0);
+const rushLate = (pi) => pi.metadata.rush === 'true' && nowFor(pi) > promiseOf(pi);
 const STATUS = { requires_capture: 'held', succeeded: 'charged', canceled: 'released' };
 
 function toReview(pi) {
@@ -146,9 +153,15 @@ function toReview(pi) {
     amount: pi.amount,
     currency: pi.currency,
     display: fmt(pi.amount, pi.currency),
+    charged: pi.status === 'succeeded' ? pi.amount_received : 0,
+    chargedDisplay: pi.status === 'succeeded' ? fmt(pi.amount_received, pi.currency) : null,
+    rushFeeDisplay: rushFeeOf(pi) ? fmt(rushFeeOf(pi), pi.currency) : null,
+    rushMissed: pi.metadata.rush_missed === 'true' || (pi.status === 'requires_capture' && rushLate(pi)),
+    promisedBy: promiseOf(pi) - Number(pi.metadata.ff_hours || 0) * HOUR,
+    fastForwardHours: Number(pi.metadata.ff_hours || 0),
     status: STATUS[pi.status] || 'awaiting_payment',
     createdAt: pi.created * 1000,
-    deadline: deadlineOf(pi),
+    deadline: deadlineOf(pi) - Number(pi.metadata.ff_hours || 0) * HOUR,
     pgn: unchunk(md, 'pgn_'),
     annotation: unchunk(md, 'note_'),
     coach: md.coach,
@@ -167,7 +180,7 @@ async function release(pi, reason) {
 
 // The deadline is enforced every time a review is read, and by a background sweep.
 async function enforce(pi) {
-  if (pi.status === 'requires_capture' && Date.now() > deadlineOf(pi)) {
+  if (pi.status === 'requires_capture' && nowFor(pi) > deadlineOf(pi)) {
     return release(pi, 'Deadline passed with no review. Hold released automatically, player not charged.');
   }
   return pi;
@@ -216,7 +229,7 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {
       if (o.metadata.app === APP) addFeed('webhook', `payment_intent.amount_capturable_updated: ${ref(o.id)} card held, not charged`);
       break;
     case 'payment_intent.succeeded':
-      if (o.metadata.app === APP) addFeed('webhook', `payment_intent.succeeded: ${ref(o.id)} charged ${fmt(o.amount_received, o.currency)} after delivery`);
+      if (o.metadata.app === APP) addFeed('webhook', `payment_intent.succeeded: ${ref(o.id)} charged ${fmt(o.amount_received, o.currency)} after delivery${o.amount_received < o.amount ? ` (partial capture, ${fmt(o.amount - o.amount_received, o.currency)} released)` : ''}`);
       break;
     case 'payment_intent.canceled':
       if (o.metadata.app === APP) addFeed('webhook', `payment_intent.canceled: ${ref(o.id)} hold released, player not charged`);
@@ -270,7 +283,7 @@ app.post('/api/reviews', wrap(async (req, res) => {
   if (pgn.length > 5500) return res.status(400).json({ error: 'That game is too long. Please send one game at a time.' });
   const c = await stripe.customers.retrieve(customerId);
   const currency = c.metadata.currency || 'usd';
-  const hours = rush ? RUSH_H : WINDOW_H;
+  const hours = WINDOW_H;
   const session = await stripe.checkout.sessions.create({
     mode: 'payment',
     customer: c.id,
@@ -279,10 +292,17 @@ app.post('/api/reviews', wrap(async (req, res) => {
     payment_intent_data: {
       capture_method: 'manual',
       description: `${CATALOG[tier].name}${rush ? ' (rush)' : ''} for ${c.name}`,
-      metadata: { app: APP, tier, rush: String(!!rush), player: c.name || '', country: c.metadata.country || '', ...chunk('pgn_', pgn.trim(), 12) },
+      metadata: {
+        app: APP, tier, rush: String(!!rush), rush_amount: rush ? String(CATALOG.rush.amounts[currency]) : '0',
+        player: c.name || '', country: c.metadata.country || '', ...chunk('pgn_', pgn.trim(), 12),
+      },
     },
     custom_text: {
-      submit: { message: `Your card is only authorised now. You are charged when your review is delivered. If it is not delivered within ${hours} hours, the hold is released and you pay nothing.` },
+      submit: {
+        message: rush
+          ? `Your card is only authorised now. You are charged when your review is delivered. If it misses the ${RUSH_H}-hour rush promise, the rush fee is dropped automatically. No review within ${WINDOW_H} hours means you pay nothing.`
+          : `Your card is only authorised now. You are charged when your review is delivered. If it is not delivered within ${hours} hours, the hold is released and you pay nothing.`,
+      },
     },
     metadata: { app: APP, tier },
     success_url: `${BASE_URL}/status.html?session_id={CHECKOUT_SESSION_ID}`,
@@ -305,7 +325,7 @@ app.get('/api/queue', wrap(async (_req, res) => {
   const reviews = await listReviews();
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
   const earned = {};
-  for (const r of reviews) if (r.status === 'charged' && (r.deliveredAt || r.createdAt) >= monthStart) earned[r.currency] = (earned[r.currency] || 0) + r.amount;
+  for (const r of reviews) if (r.status === 'charged' && (r.deliveredAt || r.createdAt) >= monthStart) earned[r.currency] = (earned[r.currency] || 0) + r.charged;
   res.json({
     reviews,
     feed,
@@ -322,11 +342,20 @@ app.post('/api/reviews/:id/deliver', wrap(async (req, res) => {
   if (pi.status !== 'requires_capture') {
     return res.status(409).json({ error: pi.status === 'canceled' ? 'Too late: the deadline passed and the hold was released. This review can no longer be charged.' : 'This review was already delivered.' });
   }
+  const late = rushLate(pi);
+  const amountToCapture = late ? pi.amount - rushFeeOf(pi) : pi.amount;
   await stripe.paymentIntents.update(pi.id, {
-    metadata: { coach: req.body.coach || COACH, delivered_at: String(Date.now()), ...chunk('note_', annotation, 20) },
+    metadata: {
+      coach: req.body.coach || COACH, delivered_at: String(nowFor(pi)), rush_missed: String(late),
+      ...chunk('note_', annotation, 20),
+    },
   });
-  const captured = await stripe.paymentIntents.capture(pi.id, { expand: ['latest_charge'] });
-  addFeed('app', `${toReview(captured).ref}: review delivered by ${req.body.coach || COACH}, ${fmt(captured.amount_received, captured.currency)} captured`);
+  // Partial capture: a late rush review is charged at the standard price; Stripe releases the rest of the hold.
+  const captured = await stripe.paymentIntents.capture(pi.id, { amount_to_capture: amountToCapture, expand: ['latest_charge'] });
+  const ref = toReview(captured).ref;
+  addFeed('app', late
+    ? `${ref}: rush promise missed, so only ${fmt(captured.amount_received, captured.currency)} captured (partial capture); the ${fmt(rushFeeOf(pi), pi.currency)} rush fee was released`
+    : `${ref}: review delivered by ${req.body.coach || COACH}, ${fmt(captured.amount_received, captured.currency)} captured`);
   // Usage is recorded per player on a Billing meter (basis for the monthly club plan).
   if (captured.customer) {
     stripe.billing.meterEvents
@@ -335,6 +364,17 @@ app.post('/api/reviews/:id/deliver', wrap(async (req, res) => {
       .catch((e) => console.error('Meter event failed:', e.message));
   }
   res.json(toReview(captured));
+}));
+
+// Demo control: move a held review's clock forward (e.g. 13h makes a rush review late).
+app.post('/api/reviews/:id/fast-forward', wrap(async (req, res) => {
+  const hours = Math.max(1, Math.min(47, Number(req.body.hours || 13)));
+  const pi = await getPi(req.params.id);
+  if (pi.status !== 'requires_capture') return res.status(409).json({ error: 'Only held reviews can be fast-forwarded' });
+  const ff = Number(pi.metadata.ff_hours || 0) + hours;
+  const updated = await stripe.paymentIntents.update(pi.id, { metadata: { ff_hours: String(ff) }, expand: ['latest_charge'] });
+  addFeed('app', `${toReview(updated).ref}: demo clock moved forward ${hours}h${rushLate(updated) ? ', rush promise is now missed' : ''}`);
+  res.json(toReview(updated));
 }));
 
 // Demo control: act as if the deadline has already passed.

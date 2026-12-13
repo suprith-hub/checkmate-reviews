@@ -22,19 +22,20 @@ async function load(){
   $('log').innerHTML=feed.map(l=>`<li><span class="tag ${l.source}">${l.source}</span> ${new Date(l.at).toLocaleTimeString()} · ${esc(l.text)}</li>`).join('')||'<li>Waiting for activity…</li>';
   const held=reviews.filter(r=>r.status==='held'),done=reviews.filter(r=>r.status!=='held');
   // Redraw the queue only when it changes, so a coach typing a review never loses their place.
-  const sig=reviews.map(r=>r.id+r.status).join();
+  const sig=reviews.map(r=>r.id+r.status+r.rushMissed).join();
   document.querySelectorAll('[data-due]').forEach(b=>b.textContent=left(Number(b.dataset.due)-Date.now()));
   if(sig===lastSig)return;lastSig=sig;
-  $('list').innerHTML=(held.length?held.map(r=>`<div class="card"><div class="row"><h2>${esc(r.player)} (${r.country}) · ${r.tier}${r.rush?' · rush':''} · ${r.display}</h2><span class="badge held" data-due="${r.deadline}">${left(r.deadline-Date.now())}</span></div>
+  $('list').innerHTML=(held.length?held.map(r=>`<div class="card"><div class="row"><h2>${esc(r.player)} (${r.country}) · ${r.tier}${r.rush?' · rush':''} · ${r.display}</h2><span>${r.rush?`<span class="badge ${r.rushMissed?'released':'held'}">${r.rushMissed?'Rush missed: '+r.rushFeeDisplay+' rush fee will be dropped':'Rush: '+left(r.promisedBy-Date.now())}</span> `:''}<span class="badge held" data-due="${r.deadline}">${left(r.deadline-Date.now())}</span></span></div>
    <pre>${esc(r.pgn)}</pre>
    <textarea data-id="${r.id}" placeholder="Your annotations: the key mistakes, better moves, and 3 lessons to take away">${esc(drafts[r.id]||'')}</textarea>
-   <p class="row"><button onclick="deliver('${r.id}',this)">Deliver review and charge ${r.display}</button><button class="ghost" onclick="expire('${r.id}')">Demo: fast-forward past the deadline</button></p></div>`).join(''):'<div class="card muted">No games waiting. New games appear here as soon as the player\'s card is held.</div>')
-   +(done.length?`<div class="card"><h2>Finished</h2>${done.map(r=>`<div class="item"><span>${r.ref} · ${esc(r.player)} · ${r.tier} · ${r.display}</span><span class="badge ${r.status}">${r.status}</span></div>`).join('')}</div>`:'');
+   <p class="row"><button onclick="deliver('${r.id}',this)">Deliver review and charge ${r.rushMissed?'standard price only':r.display}</button>${r.rush&&!r.rushMissed?`<button class="ghost" onclick="ff('${r.id}')">Demo: fast-forward 13 hours (miss the rush)</button>`:''}<button class="ghost" onclick="expire('${r.id}')">Demo: fast-forward past the deadline</button></p></div>`).join(''):'<div class="card muted">No games waiting. New games appear here as soon as the player\'s card is held.</div>')
+   +(done.length?`<div class="card"><h2>Finished</h2>${done.map(r=>`<div class="item"><span>${r.ref} · ${esc(r.player)} · ${r.tier}${r.rush?' · rush':''} · ${r.chargedDisplay||r.display}${r.rushMissed&&r.status==='charged'?` (rush fee ${r.rushFeeDisplay} released)`:''}</span><span class="badge ${r.status}">${r.status}</span></div>`).join('')}</div>`:'');
 }
 async function deliver(id,b){const t=document.querySelector(`textarea[data-id="${id}"]`);if(!t.value.trim()){t.focus();return}
  b.disabled=true;b.textContent='Capturing payment…';
  const r=await fetch(`/api/reviews/${id}/deliver`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({annotation:t.value})});
  const j=await r.json();if(!r.ok){alert(j.error);b.disabled=false}delete drafts[id];lastSig='';load()}
+async function ff(id){await fetch(`/api/reviews/${id}/fast-forward`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hours:13})});lastSig='';load()}
 async function expire(id){await fetch(`/api/reviews/${id}/expire`,{method:'POST'});lastSig='';load()}
 load();setInterval(load,4000);
 </script></body></html>

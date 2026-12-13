@@ -18,7 +18,7 @@
     <label class="tier on"><input type="radio" name="tier" value="quick" checked>Quick review<div class="price" id="p-quick"></div>Key mistakes and 3 lessons</label>
     <label class="tier"><input type="radio" name="tier" value="deep">Deep review<div class="price" id="p-deep"></div>Move-by-move notes and a voice note</label>
   </div>
-  <label class="inline"><input type="checkbox" id="rush"> Rush: review within 12 hours (<span id="p-rush"></span>)</label>
+  <label class="inline"><input type="checkbox" id="rush"> Rush: review within 12 hours (<span id="p-rush"></span>), or the rush fee is dropped automatically</label>
   <p><button type="submit" id="go">Hold my card and send the game</button></p>
   <p class="small muted">You're charged only when the review is delivered. No review in time means the hold is released.</p>
   <p class="err" id="err"></p>
@@ -38,7 +38,7 @@ const label={held:'Card held · coach reviewing',charged:'Delivered · charged',
 async function load(){
   const r=await fetch('/api/me/'+me.customerId);if(r.status===404){localStorage.removeItem('cm_me');location='/';return}
   const {reviews}=await r.json();
-  $('list').innerHTML=reviews.length?reviews.map(x=>`<a class="item" href="/status.html?id=${x.id}"><span><strong>${x.ref}</strong> · ${x.tier}${x.rush?' · rush':''} · ${x.display}</span><span class="badge ${x.status}">${label[x.status]}</span></a>`).join(''):'No games sent yet.';
+  $('list').innerHTML=reviews.length?reviews.map(x=>`<a class="item" href="/status.html?id=${x.id}"><span><strong>${x.ref}</strong> · ${x.tier}${x.rush?' · rush':''} · ${x.chargedDisplay||x.display}</span><span class="badge ${x.status}">${label[x.status]}</span></a>`).join(''):'No games sent yet.';
 }
 load();setInterval(load,5000);
 $('f').addEventListener('submit',async e=>{

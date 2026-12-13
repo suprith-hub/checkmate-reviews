@@ -13,10 +13,13 @@ const msg={held:'Your card is held, not charged. A coach is reviewing your game.
 async function load(){
   if(!id){const s=await (await fetch('/api/session/'+q.get('session_id'))).json();if(!s.id)return;id=s.id;history.replaceState(null,'','/status.html?id='+id)}
   const r=await (await fetch('/api/reviews/'+id)).json();if(r.error){c.textContent=r.error;return}
-  const due=new Date(r.deadline).toLocaleString();
+  const due=new Date(r.deadline).toLocaleString(),promise=new Date(r.promisedBy).toLocaleString();
+  const late=r.rush&&r.rushMissed;
   c.innerHTML=`<div class="row"><h2>Review ${r.ref} · ${r.tier}${r.rush?' · rush':''}</h2><span class="badge ${r.status}">${r.status}</span></div>
   <p>${msg[r.status]}</p>
-  <p><strong>Amount:</strong> ${r.display} ${r.status==='held'?'(authorised, not charged)':r.status==='released'?'(released)':'(charged)'}${r.status==='held'?`<br><strong>Review due by:</strong> ${due}`:''}</p>
+  ${late&&r.status==='charged'?`<p class="notice">The coach missed the 12-hour rush promise, so you were charged ${r.chargedDisplay} instead of ${r.display}. The ${r.rushFeeDisplay} rush fee was released automatically.</p>`:''}
+  ${late&&r.status==='held'?`<p class="notice">The 12-hour rush promise was missed. When the review arrives you'll be charged the standard price only; the ${r.rushFeeDisplay} rush fee is dropped automatically.</p>`:''}
+  <p><strong>Amount:</strong> ${r.status==='charged'?r.chargedDisplay+' charged':r.display+(r.status==='held'?' (authorised, not charged)':' (released)')}${r.status==='held'&&r.rush&&!late?`<br><strong>Rush promise:</strong> by ${promise}, or the ${r.rushFeeDisplay} rush fee is dropped`:''}${r.status==='held'?`<br><strong>Hold released if no review by:</strong> ${due}`:''}</p>
   ${r.receiptUrl&&r.status==='charged'?`<p><a href="${r.receiptUrl}" target="_blank" rel="noopener">View your Stripe receipt</a></p>`:''}
   ${r.releaseReason&&r.status==='released'?`<p class="small muted">${esc(r.releaseReason)}</p>`:''}
   ${r.annotation?`<h2>Notes from ${esc(r.coach)}</h2><pre>${esc(r.annotation)}</pre>`:''}

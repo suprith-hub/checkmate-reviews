@@ -41,5 +41,5 @@ Test card: 4242 4242 4242 4242, any future date, any CVC.
 
 Locally, webhooks are optional: pages read state straight from Stripe. To see them locally, run `stripe listen --forward-to localhost:4242/webhook` and put the `whsec_` in `.env`.
 
-## Deploy (Render)
-New Web Service from this repo, build `npm install`, start `npm start`, and set the `STRIPE_SECRET_KEY` environment variable. The public URL and webhook endpoint are detected and set up automatically.
+## Deploy (Railway)
+New Project from this GitHub repo, generate a domain, and set the `STRIPE_SECRET_KEY` environment variable. The public URL and webhook endpoint are detected and set up automatically.

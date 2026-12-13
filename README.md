@@ -34,7 +34,9 @@ npm install
 cp .env.example .env      # add your sk_test_ key
 npm start
 ```
-Player: http://localhost:4242 · Coach queue: http://localhost:4242/coach.html
+Live: https://checkmate-reviews-production.up.railway.app · Coach queue: https://checkmate-reviews-production.up.railway.app/coach.html
+
+Local: http://localhost:4242 · http://localhost:4242/coach.html
 Test card: 4242 4242 4242 4242, any future date, any CVC.
 
 Locally, webhooks are optional: pages read state straight from Stripe. To see them locally, run `stripe listen --forward-to localhost:4242/webhook` and put the `whsec_` in `.env`.

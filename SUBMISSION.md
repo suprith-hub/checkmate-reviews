@@ -1,6 +1,6 @@
 # Checkmate Reviews: submission notes
 
-**Live link:** _(paste the Railway URL here)_ · **Code:** https://github.com/suprith-hub/checkmate-reviews
+**Live link:** https://checkmate-reviews-production.up.railway.app · **Code:** https://github.com/suprith-hub/checkmate-reviews
 **Track:** Micro-Transactions · **Problem:** "Chess game reviews by the game"
 
 ## One line

@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Checkmate Reviews: one-pager</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font:9.4pt/1.34 -apple-system,"Segoe UI",Calibri,Arial,sans-serif;color:#1d1c2e}
+.page{width:210mm;height:297mm;padding:10mm 13mm 8mm;display:flex;flex-direction:column;gap:3.4mm}
+.hero{background:#14142b;color:#fff;border-radius:10px;padding:5.5mm 7mm 5mm}
+.hero h1{font:700 22pt/1.1 Cambria,Georgia,serif;margin:0}
+.hero p{margin:2mm 0 0;font-size:12.5pt;color:#d6d4f0}
+.hero .meta{margin-top:3mm;font-size:9pt;color:#b8b6d6}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
+.stat{background:#f1f0fa;border-radius:8px;padding:2.2mm 3.5mm}
+.stat b{display:block;font:700 16pt/1.1 Cambria,Georgia,serif;color:#635bff}
+.stat span{font-size:9pt;color:#3a3a5c}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:5mm;flex:1}
+h2{font:700 12pt/1.2 Cambria,Georgia,serif;margin:0 0 1.6mm;color:#14142b}
+section{margin-bottom:2.8mm}
+p{margin:0}
+ul{margin:0;padding-left:4.5mm}li{margin:0 0 .7mm}
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:2mm}
+.step{background:#f1f0fa;border-radius:7px;padding:2.4mm 2.6mm}
+.step small{display:block;color:#3a3a5c;font-size:8.4pt}
+.step b{display:block;font-size:10pt;margin:.6mm 0}
+.tag{display:inline-block;color:#fff;border-radius:5px;padding:.3mm 1.8mm;font-size:8pt;font-weight:700}
+.chips span{display:inline-block;background:#635bff;color:#fff;border-radius:5px;padding:.6mm 2.2mm;margin:0 1.2mm 1.4mm 0;font-size:8.8pt;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:9pt}
+td,th{text-align:left;padding:1.3mm 1.6mm;border-bottom:1px solid #e3e1f0;vertical-align:top}
+th{color:#3a3a5c;font-weight:700}
+.pass{color:#1f7a4d;font-weight:800}
+.foot{display:flex;justify-content:space-between;font-size:8.6pt;color:#3a3a5c;border-top:1px solid #e3e1f0;padding-top:2.4mm}
+.quote{background:#14142b;color:#fff;border-radius:8px;padding:3mm 4mm;font-size:10.2pt}
+</style></head><body><div class="page">
+
+<div class="hero">
+  <h1>♟ Checkmate Reviews</h1>
+  <p>One chess game. A coach in Bengaluru. Pay only when the review arrives.</p>
+  <div class="meta">Make it Count · Stripe × The Product Folks, Bengaluru · Track: Micro-Transactions · Built for Battle Chess Skool (students in 20 countries)</div>
+</div>
+
+<div class="stats">
+  <div class="stat"><b>£4–£16</b><span>per game, in the buyer's currency</span></div>
+  <div class="stat"><b>9</b><span>Stripe APIs working together</span></div>
+  <div class="stat"><b>23/23</b><span>evals passing on the live site</span></div>
+  <div class="stat"><b>£0</b><span>charged if no review arrives</span></div>
+</div>
+
+<div class="cols">
+<div>
+  <section><h2>The problem</h2>
+    <p>Club players in the UK, US, Europe, Canada and Australia want a strong coach to look at <b>one</b> game. Engines like Chess.com's Game Review show the blunder, not the habit behind it. Coaching is sold by the month. And paying a stranger 8,000 km away up front is a trust problem.</p></section>
+
+  <section><h2>The rule the software enforces</h2>
+    <div class="flow">
+      <div class="step"><small>Player sends a game</small><b>Card held</b><span class="tag" style="background:#635bff">manual capture</span></div>
+      <div class="step"><small>Coach delivers</small><b>Charged + receipt</b><span class="tag" style="background:#1f7a4d">capture</span></div>
+      <div class="step"><small>Rush is late</small><b>£12, not £16</b><span class="tag" style="background:#b7791f">partial capture</span></div>
+      <div class="step"><small>No review in 48h</small><b>Released</b><span class="tag" style="background:#b23b3b">cancel</span></div>
+    </div>
+    <p style="margin-top:2mm;font-size:9pt;color:#3a3a5c">After 48 hours the server refuses any charge, even if the coach clicks Deliver. The academy is the merchant of record for its own coaching.</p></section>
+
+  <section><h2>Three wow moments</h2><ul>
+    <li><b>Trust across borders:</b> the card is only authorised until the review arrives.</li>
+    <li><b>Late rush, automatic discount:</b> a partial capture drops the rush fee. Nobody has to ask.</li>
+    <li><b>Coaches protected:</b> a disputed charge is answered automatically with the delivered review.</li></ul></section>
+
+  <section><h2>Cross-border by design</h2>
+    <p>Clean local prices in <b>USD, GBP, EUR, CAD and AUD</b> (£4, $5, €5, never £3.94). Stripe Checkout handles international cards and 3D Secure. India isn't offered: it's an export service.</p></section>
+</div>
+
+<div>
+  <section><h2>9 Stripe APIs</h2><div class="chips">
+    <span>Customers</span><span>Prices · currency_options</span><span>Checkout</span><span>Payment Intents: manual + partial capture, cancel</span><span>Webhooks</span><span>Disputes</span><span>Promotion codes</span><span>Payment Links + QR</span><span>Billing meters</span></div></section>
+
+  <section><h2>What we built on top of Stripe</h2><ul>
+    <li><b>Rules engine:</b> a 12h rush promise and a 48h hard deadline, enforced on every read and by a sweep; late captures refused.</li>
+    <li><b>Amounts follow delivery:</b> a discount-aware partial capture, never more than authorised.</li>
+    <li><b>Dispute defence:</b> evidence assembled from the review and delivery and view times, and never submitted for undelivered work.</li>
+    <li><b>Stripe as the database:</b> each review lives on its Payment Intent, so the money and the work can't disagree.</li>
+    <li><b>Chess layer:</b> Chess.com and Lichess links, legal-move checks, an analysis-board link, rating and question.</li></ul></section>
+
+  <section><h2>Why it's different</h2><table>
+    <tr><th>Today</th><th>Checkmate Reviews</th></tr>
+    <tr><td>Engine reviews: the blunder only</td><td>A human coach explains the habit</td></tr>
+    <tr><td>Hourly coaching, paid up front</td><td>One game, paid only on delivery</td></tr>
+    <tr><td>Plain checkout charges at once</td><td>Charged if the promise is kept, less if late, nothing if missed</td></tr></table></section>
+
+  <section><h2>Evals on every real payment</h2>
+    <p><span class="pass">PASS</span> never charged without a delivered review · <span class="pass">PASS</span> never more than authorised · <span class="pass">PASS</span> never after 48h · <span class="pass">PASS</span> released holds charge nothing · <span class="pass">PASS</span> late rush charged without the fee · <span class="pass">PASS</span> every dispute answered</p></section>
+
+  <div class="quote"><b>Next:</b> the same engine for fitness form checks (send a squat clip, a certified coach reviews it, pay on delivery), and a monthly club plan billed from the meter.</div>
+</div>
+</div>
+
+<div class="foot"><span>Live: checkmate-reviews-production.up.railway.app</span><span>Code: github.com/suprith-hub/checkmate-reviews</span></div>
+</div></body></html>

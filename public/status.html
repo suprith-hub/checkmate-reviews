@@ -12,7 +12,7 @@ const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
 const msg={held:'Your card is held, not charged. A coach is reviewing your game.',charged:'Your review has been delivered, and your card has now been charged.',released:'No review arrived in time. The hold was released and you were not charged.'};
 async function load(){
   if(!id){const s=await (await fetch('/api/session/'+q.get('session_id'))).json();if(!s.id)return;id=s.id;history.replaceState(null,'','/status.html?id='+id)}
-  const r=await (await fetch('/api/reviews/'+id)).json();if(r.error){c.textContent=r.error;return}
+  const r=await (await fetch('/api/reviews/'+id+'?as=player')).json();if(r.error){c.textContent=r.error;return}
   const due=new Date(r.deadline).toLocaleString(),promise=new Date(r.promisedBy).toLocaleString();
   const late=r.rush&&r.rushMissed;
   c.innerHTML=`<div class="row"><h2>Review ${r.ref} · ${r.tier}${r.rush?' · rush':''}</h2><span class="badge ${r.status}">${r.status}</span></div>
@@ -23,7 +23,8 @@ async function load(){
   ${r.receiptUrl&&r.status==='charged'?`<p><a href="${r.receiptUrl}" target="_blank" rel="noopener">View your Stripe receipt</a></p>`:''}
   ${r.releaseReason&&r.status==='released'?`<p class="small muted">${esc(r.releaseReason)}</p>`:''}
   ${r.annotation?`<h2>Notes from ${esc(r.coach)}</h2><pre>${esc(r.annotation)}</pre>`:''}
-  <details><summary class="small muted">Your game</summary><pre>${esc(r.pgn)}</pre></details>`;
+  ${r.disputed?`<p class="small muted">This charge is disputed. The delivered review has been shared with your bank.</p>`:''}
+  <details><summary class="small muted">Your game${r.summary?' · '+esc(r.summary):''}</summary>${r.gameLink?`<p><a href="${esc(r.gameLink)}" target="_blank" rel="noopener">Open the original game</a></p>`:''}<pre>${esc(r.pgn)}</pre></details>`;
 }
 load();setInterval(load,3000);
 </script></body></html>

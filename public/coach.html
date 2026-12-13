@@ -6,9 +6,18 @@
 <div class="card stat"><strong id="earn">–</strong><br><span class="small muted" id="earnc">earned this month</span></div></div>
 <div class="grid2 wide">
 <div id="list">Loading…</div>
+<div>
 <div class="card"><h2>Live Stripe activity</h2><ul class="log" id="log"></ul></div>
+<div class="card"><h2>Your booking link</h2>
+<p class="small muted">Share it on WhatsApp, Instagram or a tournament flyer. Same rules: card held, charged on delivery.</p>
+<div id="qr" class="qr"></div>
+<p><a id="plink" href="#" target="_blank" rel="noopener" class="small"></a></p>
+<p class="small">Referral code for your students' friends: <strong id="code"></strong> (50% off a first game)</p>
 </div>
 </div>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
@@ -26,10 +35,13 @@ async function load(){
   document.querySelectorAll('[data-due]').forEach(b=>b.textContent=left(Number(b.dataset.due)-Date.now()));
   if(sig===lastSig)return;lastSig=sig;
   $('list').innerHTML=(held.length?held.map(r=>`<div class="card"><div class="row"><h2>${esc(r.player)} (${r.country}) · ${r.tier}${r.rush?' · rush':''} · ${r.display}</h2><span>${r.rush?`<span class="badge ${r.rushMissed?'released':'held'}">${r.rushMissed?'Rush missed: '+r.rushFeeDisplay+' rush fee will be dropped':'Rush: '+left(r.promisedBy-Date.now())}</span> `:''}<span class="badge held" data-due="${r.deadline}">${left(r.deadline-Date.now())}</span></span></div>
+   <p class="small">${r.rating?`<strong>Rating:</strong> ${esc(r.rating)} · `:''}${r.summary?esc(r.summary):''}${r.source==='payment_link'?' · <span class="tag">via booking link</span>':''}</p>
+   ${r.goal?`<p class="notice"><strong>Player's question:</strong> ${esc(r.goal)}</p>`:''}
+   <p class="small">${r.analysisUrl?`<a href="${esc(r.analysisUrl)}" target="_blank" rel="noopener">Open on an analysis board</a>`:''}${r.gameLink&&r.gameLink!==r.analysisUrl?` · <a href="${esc(r.gameLink)}" target="_blank" rel="noopener">Original game</a>`:''}</p>
    <pre>${esc(r.pgn)}</pre>
    <textarea data-id="${r.id}" placeholder="Your annotations: the key mistakes, better moves, and 3 lessons to take away">${esc(drafts[r.id]||'')}</textarea>
    <p class="row"><button onclick="deliver('${r.id}',this)">Deliver review and charge ${r.rushMissed?'standard price only':r.display}</button>${r.rush&&!r.rushMissed?`<button class="ghost" onclick="ff('${r.id}')">Demo: fast-forward 13 hours (miss the rush)</button>`:''}<button class="ghost" onclick="expire('${r.id}')">Demo: fast-forward past the deadline</button></p></div>`).join(''):'<div class="card muted">No games waiting. New games appear here as soon as the player\'s card is held.</div>')
-   +(done.length?`<div class="card"><h2>Finished</h2>${done.map(r=>`<div class="item"><span>${r.ref} · ${esc(r.player)} · ${r.tier}${r.rush?' · rush':''} · ${r.chargedDisplay||r.display}${r.rushMissed&&r.status==='charged'?` (rush fee ${r.rushFeeDisplay} released)`:''}</span><span class="badge ${r.status}">${r.status}</span></div>`).join('')}</div>`:'');
+   +(done.length?`<div class="card"><h2>Finished</h2>${done.map(r=>`<div class="item"><span>${r.ref} · ${esc(r.player)} · ${r.tier}${r.rush?' · rush':''}${r.disputed?' · <strong>disputed, evidence sent</strong>':''} · ${r.chargedDisplay||r.display}${r.rushMissed&&r.status==='charged'?` (rush fee ${r.rushFeeDisplay} released)`:''}</span><span class="badge ${r.status}">${r.status}</span></div>`).join('')}</div>`:'');
 }
 async function deliver(id,b){const t=document.querySelector(`textarea[data-id="${id}"]`);if(!t.value.trim()){t.focus();return}
  b.disabled=true;b.textContent='Capturing payment…';
@@ -37,5 +49,7 @@ async function deliver(id,b){const t=document.querySelector(`textarea[data-id="$
  const j=await r.json();if(!r.ok){alert(j.error);b.disabled=false}delete drafts[id];lastSig='';load()}
 async function ff(id){await fetch(`/api/reviews/${id}/fast-forward`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hours:13})});lastSig='';load()}
 async function expire(id){await fetch(`/api/reviews/${id}/expire`,{method:'POST'});lastSig='';load()}
+fetch('/api/coach-link').then(r=>r.json()).then(l=>{if(!l.url)return;$('plink').href=l.url;$('plink').textContent=l.url;$('code').textContent=l.code;
+ try{const q=qrcode(0,'M');q.addData(l.url);q.make();$('qr').innerHTML=q.createSvgTag({cellSize:4,margin:2});}catch(e){}});
 load();setInterval(load,4000);
 </script></body></html>

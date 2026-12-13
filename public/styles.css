@@ -25,3 +25,4 @@ a{color:var(--ink)}.small{font-size:.875rem}.muted{color:var(--muted)}.err{color
 .tag{font-size:.75rem;padding:1px 6px;border-radius:6px;background:#eee}.tag.webhook{background:#e5e9ff;color:#3340b8}
 h1{line-height:1.2}
 @media(max-width:760px){.grid2,.grid2.wide{grid-template-columns:1fr}}
+.qr svg{width:160px;height:160px}

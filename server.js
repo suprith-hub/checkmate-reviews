@@ -13,6 +13,7 @@
 require('dotenv').config();
 const express = require('express');
 const Stripe = require('stripe');
+const L = require('./lib');
 
 if (!process.env.STRIPE_SECRET_KEY) {
   console.error('Missing STRIPE_SECRET_KEY. Copy .env.example to .env and add your sk_test_ key.');
@@ -108,15 +109,51 @@ async function ensureWebhook() {
     description: 'Checkmate Reviews (registered automatically on boot)',
     enabled_events: [
       'customer.created', 'checkout.session.completed', 'payment_intent.amount_capturable_updated',
-      'payment_intent.succeeded', 'payment_intent.canceled',
+      'payment_intent.succeeded', 'payment_intent.canceled', 'charge.dispute.created',
     ],
   });
   webhookSecret = ep.secret;
   console.log('Webhook endpoint registered:', url);
 }
 
+// S2: a coach referral code. Guardrails: first order only, capped redemptions, one use per customer.
+const PROMO_CODE = L.cleanPromoCode(process.env.REFERRAL_CODE || 'ARJUN50');
+async function ensurePromo() {
+  const existing = await stripe.promotionCodes.list({ code: PROMO_CODE, limit: 1 });
+  if (existing.data[0]) return;
+  const coupon = await stripe.coupons.create({ percent_off: 50, duration: 'once', name: 'Coach referral: 50% off your first game', metadata: { app: APP } });
+  await stripe.promotionCodes.create({
+    coupon: coupon.id, code: PROMO_CODE, max_redemptions: 500,
+    restrictions: { first_time_transaction: true },
+    metadata: { app: APP, coach: COACH },
+  });
+  console.log('Referral code created:', PROMO_CODE);
+}
+
+// S3: one Payment Link per coach for WhatsApp, Instagram and tournament flyers. Same hold rules as the site.
+let COACH_LINK = null;
+async function ensureCoachLink() {
+  const links = await stripe.paymentLinks.list({ active: true, limit: 100 });
+  const found = links.data.find((l) => l.metadata.app === APP && l.metadata.base_url === BASE_URL && l.metadata.version === '1');
+  if (found) { COACH_LINK = found.url; return; }
+  const link = await stripe.paymentLinks.create({
+    line_items: [{ price: PRICES.quick, quantity: 1 }],
+    custom_fields: [{ key: 'game_link', label: { type: 'custom', custom: 'Your game: Chess.com or Lichess link' }, type: 'text', text: { minimum_length: 15, maximum_length: 255 } }],
+    payment_intent_data: { capture_method: 'manual', description: `Quick game review via ${COACH}'s link`, metadata: { app: APP, tier: 'quick', rush: 'false', rush_amount: '0', source: 'payment_link', coach_link: COACH } },
+    customer_creation: 'always',
+    allow_promotion_codes: true,
+    billing_address_collection: 'required',
+    after_completion: { type: 'redirect', redirect: { url: `${BASE_URL}/status.html?session_id={CHECKOUT_SESSION_ID}` } },
+    metadata: { app: APP, base_url: BASE_URL, version: '1', coach: COACH },
+  });
+  COACH_LINK = link.url;
+  console.log('Coach Payment Link created:', COACH_LINK);
+}
+
 const ready = (async () => {
   await ensureCatalog();
+  await ensurePromo().catch((e) => console.error('Referral code setup skipped:', e.message));
+  await ensureCoachLink().catch((e) => console.error('Payment Link setup skipped:', e.message));
   await ensureMeter().catch((e) => console.error('Meter setup skipped:', e.message));
   await ensureWebhook().catch((e) => console.error('Webhook setup failed:', e.message));
 })().catch((e) => console.error('Setup failed:', e.message));
@@ -139,6 +176,28 @@ const promiseOf = (pi) => pi.created * 1000 + (pi.metadata.rush === 'true' ? RUS
 const rushFeeOf = (pi) => (pi.metadata.rush === 'true' ? Number(pi.metadata.rush_amount || CATALOG.rush.amounts[pi.currency] || 0) : 0);
 const rushLate = (pi) => pi.metadata.rush === 'true' && nowFor(pi) > promiseOf(pi);
 const STATUS = { requires_capture: 'held', succeeded: 'charged', canceled: 'released' };
+
+function analysisFor(md) {
+  const pgn = unchunk(md, 'pgn_');
+  if (!pgn || md.game_kind === 'chesscom') return md.game_link || '';
+  try { return L.summarisePgn(pgn).analysisUrl; } catch { return md.game_link || ''; }
+}
+
+// C1: turn whatever the player pasted into a validated game. Lichess games are fetched (read-only,
+// 5s timeout); Chess.com links are passed to the coach; PGN is checked move by move.
+async function resolveGame(input) {
+  const g = L.classifyGameInput(input);
+  if (g.kind === 'chesscom') return { kind: g.kind, link: g.url, pgn: `[Site "Chess.com"]\n[Link "${g.url}"]`, summary: 'Chess.com game (coach opens the link)' };
+  let pgn = g.pgn;
+  if (g.kind === 'lichess') {
+    const r = await fetch(`https://lichess.org/game/export/${g.id}?clocks=false&evals=false&literate=false`, { headers: { Accept: 'application/x-chess-pgn' }, signal: AbortSignal.timeout(5000) }).catch(() => null);
+    if (!r || !r.ok) throw Object.assign(new Error('Could not load that Lichess game. Check the link, or paste the PGN instead.'), { status: 400 });
+    pgn = (await r.text()).trim().slice(0, L.MAX_PGN);
+  }
+  const s = L.summarisePgn(pgn);
+  const summary = [`${s.moves} moves`, s.opening, s.result].filter(Boolean).join(' · ');
+  return { kind: g.kind, link: g.kind === 'lichess' ? g.url : '', pgn, summary };
+}
 
 function toReview(pi) {
   const md = pi.metadata;
@@ -168,6 +227,14 @@ function toReview(pi) {
     deliveredAt: md.delivered_at ? Number(md.delivered_at) : null,
     releaseReason: md.release_reason,
     receiptUrl: pi.latest_charge && pi.latest_charge.receipt_url,
+    disputed: !!(pi.latest_charge && pi.latest_charge.disputed),
+    viewedAt: md.viewed_at ? Number(md.viewed_at) : null,
+    rating: md.rating || '',
+    goal: md.goal || '',
+    gameLink: md.game_link || '',
+    summary: md.game_summary || '',
+    analysisUrl: analysisFor(md),
+    source: md.source || 'site',
   };
 }
 
@@ -222,7 +289,11 @@ app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {
     case 'customer.created':
       if (o.metadata && o.metadata.app === APP) addFeed('webhook', `customer.created: ${o.name} signed up from ${o.metadata.country}`);
       break;
+    case 'charge.dispute.created':
+      defendDispute(o).catch((e) => console.error('Dispute defence failed:', e.message));
+      break;
     case 'checkout.session.completed':
+      if (o.metadata && o.payment_link) attachPaymentLinkGame(o).catch((e) => console.error('Attach failed:', e.message));
       if (o.metadata && o.metadata.app === APP) addFeed('webhook', `checkout.session.completed: new game ${ref(o.payment_intent)} is in the queue, ${fmt(o.amount_total, o.currency)} authorised`);
       break;
     case 'payment_intent.amount_capturable_updated':
@@ -277,11 +348,19 @@ app.get('/api/me/:customerId', wrap(async (req, res) => {
 // Player sends a game: Checkout in the player's currency, card authorised only.
 app.post('/api/reviews', wrap(async (req, res) => {
   await ready;
-  const { customerId, pgn, tier = 'quick', rush = false } = req.body;
+  const { customerId, tier = 'quick', rush = false } = req.body;
   if (!customerId) return res.status(401).json({ error: 'Please sign up first' });
-  if (!pgn || !pgn.trim() || !CATALOG[tier] || tier === 'rush') return res.status(400).json({ error: 'A game (PGN) and a valid review type are required' });
-  if (pgn.length > 5500) return res.status(400).json({ error: 'That game is too long. Please send one game at a time.' });
+  if (!CATALOG[tier] || tier === 'rush') return res.status(400).json({ error: 'Choose a valid review type' });
+  let game, rating, goal;
+  try {
+    game = await resolveGame(req.body.game || req.body.pgn);
+    rating = L.cleanRating(req.body.rating);
+    goal = L.cleanGoal(req.body.goal);
+  } catch (e) {
+    return res.status(e.status || 400).json({ error: e.message });
+  }
   const c = await stripe.customers.retrieve(customerId);
+  if (c.deleted || !c.metadata || c.metadata.app !== APP) return res.status(401).json({ error: 'Please sign up first' });
   const currency = c.metadata.currency || 'usd';
   const hours = WINDOW_H;
   const session = await stripe.checkout.sessions.create({
@@ -294,7 +373,8 @@ app.post('/api/reviews', wrap(async (req, res) => {
       description: `${CATALOG[tier].name}${rush ? ' (rush)' : ''} for ${c.name}`,
       metadata: {
         app: APP, tier, rush: String(!!rush), rush_amount: rush ? String(CATALOG.rush.amounts[currency]) : '0',
-        player: c.name || '', country: c.metadata.country || '', ...chunk('pgn_', pgn.trim(), 12),
+        player: c.name || '', country: c.metadata.country || '', ...chunk('pgn_', game.pgn, 12),
+        game_kind: game.kind, game_link: game.link, game_summary: game.summary.slice(0, 200), rating, goal,
       },
     },
     custom_text: {
@@ -304,6 +384,7 @@ app.post('/api/reviews', wrap(async (req, res) => {
           : `Your card is only authorised now. You are charged when your review is delivered. If it is not delivered within ${hours} hours, the hold is released and you pay nothing.`,
       },
     },
+    allow_promotion_codes: true,
     metadata: { app: APP, tier },
     success_url: `${BASE_URL}/status.html?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${BASE_URL}/play.html?cancelled=1`,
@@ -315,10 +396,37 @@ app.post('/api/reviews', wrap(async (req, res) => {
 app.get('/api/session/:sessionId', wrap(async (req, res) => {
   const s = await stripe.checkout.sessions.retrieve(req.params.sessionId);
   if (!s.payment_intent) return res.json({ pending: true });
+  if (s.payment_link) await attachPaymentLinkGame(s);
   res.json({ id: s.payment_intent });
 }));
 
-app.get('/api/reviews/:id', wrap(async (req, res) => res.json(toReview(await getPi(req.params.id)))));
+// S3: a Payment Link order carries the game link in a custom field; copy it onto the Payment Intent once.
+async function attachPaymentLinkGame(s) {
+  const pi = await stripe.paymentIntents.retrieve(s.payment_intent);
+  if (pi.metadata.app !== APP || pi.metadata.pgn_0) return;
+  const raw = ((s.custom_fields || []).find((f) => f.key === 'game_link') || {}).text;
+  let game;
+  try { game = await resolveGame(raw && raw.value); } catch (e) { game = { kind: 'unchecked', link: '', pgn: String((raw && raw.value) || '').slice(0, 480), summary: `Needs a check: ${e.message}`.slice(0, 200) }; }
+  const d = s.customer_details || {};
+  await stripe.paymentIntents.update(pi.id, {
+    metadata: {
+      ...chunk('pgn_', game.pgn, 12), game_kind: game.kind, game_link: game.link, game_summary: game.summary.slice(0, 200),
+      player: d.name || '', country: (d.address && d.address.country) || '',
+    },
+  });
+  addFeed('app', `${pi.id.slice(-6).toUpperCase()}: game received through ${COACH}'s Payment Link`);
+}
+
+app.get('/api/reviews/:id', wrap(async (req, res) => {
+  let pi = await getPi(req.params.id);
+  // Record when the player first opens a delivered review: this is dispute evidence (S1).
+  if (req.query.as === 'player' && pi.status === 'succeeded' && !pi.metadata.viewed_at) {
+    pi = await stripe.paymentIntents.update(pi.id, { metadata: { viewed_at: String(Date.now()) }, expand: ['latest_charge'] });
+  }
+  res.json(toReview(pi));
+}));
+
+app.get('/api/coach-link', wrap(async (_req, res) => { await ready; res.json({ url: COACH_LINK, code: PROMO_CODE }); }));
 
 // Coach queue: every review, the live feed and this month's earnings.
 app.get('/api/queue', wrap(async (_req, res) => {
@@ -343,7 +451,7 @@ app.post('/api/reviews/:id/deliver', wrap(async (req, res) => {
     return res.status(409).json({ error: pi.status === 'canceled' ? 'Too late: the deadline passed and the hold was released. This review can no longer be charged.' : 'This review was already delivered.' });
   }
   const late = rushLate(pi);
-  const amountToCapture = late ? pi.amount - rushFeeOf(pi) : pi.amount;
+  const amountToCapture = L.captureAmount({ amount: pi.amount, late, base: CATALOG[pi.metadata.tier].amounts[pi.currency] || pi.amount, rushFee: rushFeeOf(pi) });
   await stripe.paymentIntents.update(pi.id, {
     metadata: {
       coach: req.body.coach || COACH, delivered_at: String(nowFor(pi)), rush_missed: String(late),
@@ -354,7 +462,7 @@ app.post('/api/reviews/:id/deliver', wrap(async (req, res) => {
   const captured = await stripe.paymentIntents.capture(pi.id, { amount_to_capture: amountToCapture, expand: ['latest_charge'] });
   const ref = toReview(captured).ref;
   addFeed('app', late
-    ? `${ref}: rush promise missed, so only ${fmt(captured.amount_received, captured.currency)} captured (partial capture); the ${fmt(rushFeeOf(pi), pi.currency)} rush fee was released`
+    ? `${ref}: rush promise missed, so only ${fmt(captured.amount_received, captured.currency)} captured (partial capture); ${fmt(pi.amount - captured.amount_received, pi.currency)} released`
     : `${ref}: review delivered by ${req.body.coach || COACH}, ${fmt(captured.amount_received, captured.currency)} captured`);
   // Usage is recorded per player on a Billing meter (basis for the monthly club plan).
   if (captured.customer) {
@@ -385,6 +493,32 @@ app.post('/api/reviews/:id/expire', wrap(async (req, res) => {
 }));
 
 // Background sweep so holds are released even if nobody opens the app.
-setInterval(() => listReviews().catch((e) => console.error('Sweep failed:', e.message)), 60 * 1000);
+// S1: when a player disputes a charge, send the delivered review to their bank as evidence.
+// Guardrails: only our own payments, only once, and never for a review that was not delivered.
+async function defendDispute(dispute) {
+  if (!['needs_response', 'warning_needs_response'].includes(dispute.status)) return;
+  if (dispute.evidence_details && dispute.evidence_details.submission_count > 0) return;
+  const piId = typeof dispute.payment_intent === 'string' ? dispute.payment_intent : dispute.payment_intent && dispute.payment_intent.id;
+  if (!piId) return;
+  const pi = await stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge', 'customer'] });
+  if (pi.metadata.app !== APP) return;
+  const review = toReview(pi);
+  const evidence = L.buildDisputeEvidence({ review, customer: pi.customer, productName: CATALOG[pi.metadata.tier].name });
+  if (!evidence) {
+    addFeed('app', `${review.ref}: dispute opened, but no delivered review to submit. Needs a human.`);
+    return;
+  }
+  await stripe.disputes.update(dispute.id, { evidence, submit: true, metadata: { app: APP, auto_defended: 'true' } });
+  addFeed('app', `${review.ref}: dispute opened (${dispute.reason}). The delivered review was sent to the bank as evidence automatically.`);
+}
+async function sweepDisputes() {
+  const list = await stripe.disputes.list({ limit: 20 });
+  for (const d of list.data) await defendDispute(d).catch((e) => console.error('Dispute defence failed:', e.message));
+}
+
+setInterval(() => {
+  listReviews().catch((e) => console.error('Sweep failed:', e.message));
+  sweepDisputes().catch((e) => console.error('Dispute sweep failed:', e.message));
+}, 60 * 1000);
 
 app.listen(PORT, () => console.log(`Checkmate Reviews running at ${BASE_URL} (port ${PORT})`));

@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coach queue · Checkmate Reviews</title><link rel="stylesheet" href="styles.css"></head><body><div class="wrap">
+<div class="row"><div><h1>Coach queue</h1><p class="sub">Battle Chess Skool · you are paid when you deliver</p></div>
+<div class="card" style="margin:0"><strong id="earn">$0</strong><br><span class="sub" style="margin:0">earned this month</span></div></div>
+<div id="list"></div>
+<div class="card"><h2>Trust log</h2><ul class="log" id="log"></ul></div>
+</div>
+<script>
+async function load(){
+ const {reviews,log}=await (await fetch('/api/reviews')).json();
+ const e=await (await fetch('/api/earnings')).json();earn.textContent='$'+e.usd.toFixed(2)+' · '+e.count+' reviews';
+ list.innerHTML=reviews.map(r=>`<div class="card"><div class="row"><h2>${r.playerName||'Player'} · ${r.tier}${r.rush?' · rush':''} · $${(r.amount/100).toFixed(2)}</h2><span class="badge ${r.status}">${r.status.replace('_',' ')}</span></div>
+ <pre>${r.pgn.replace(/</g,'&lt;')}</pre>
+ ${r.status==='held'?`<textarea id="a-${r.id}" placeholder="Your annotations: key mistakes, better moves, 3 lessons"></textarea>
+ <p class="row"><button onclick="deliver('${r.id}')">Deliver review and charge</button><button class="ghost" onclick="ff('${r.id}')">Demo: fast-forward past the deadline</button></p>`:''}
+ ${r.annotation?`<p class="sub">Delivered notes:</p><pre>${r.annotation.replace(/</g,'&lt;')}</pre>`:''}</div>`).join('')||'<div class="card">No games yet.</div>';
+ document.getElementById('log').innerHTML=log.map(l=>`<li>${new Date(l.at).toLocaleTimeString()} · ${l.id} · ${l.text}</li>`).join('');
+}
+async function deliver(id){const a=document.getElementById('a-'+id).value;if(!a)return;await fetch(`/api/reviews/${id}/deliver`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({annotation:a,coach:'Coach Arjun, Battle Chess Skool'})});load()}
+async function ff(id){await fetch(`/api/reviews/${id}/fast-forward`,{method:'POST'});load()}
+load();setInterval(load,4000);
+</script></body></html>

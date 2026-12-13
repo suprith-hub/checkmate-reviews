@@ -12,25 +12,29 @@
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-const drafts={};
+const drafts={};let lastSig='';
 function left(ms){if(ms<=0)return'overdue';const h=Math.floor(ms/3600e3),m=Math.floor(ms%3600e3/60e3);return`${h}h ${m}m left`}
 async function load(){
   document.querySelectorAll('textarea[data-id]').forEach(t=>drafts[t.dataset.id]=t.value);
   const {reviews,feed,earnings,webhook}=await (await fetch('/api/queue')).json();
   $('earn').textContent=earnings.byCurrency.join(' + ')||'0';$('earnc').textContent=`${earnings.count} reviews delivered this month`;
   $('wh').textContent=webhook.lastAt?'Webhooks live ✓':webhook.configured?'Webhooks connected':'Webhooks off (local)';$('wh').className='badge '+(webhook.configured?'charged':'awaiting_payment');
+  $('log').innerHTML=feed.map(l=>`<li><span class="tag ${l.source}">${l.source}</span> ${new Date(l.at).toLocaleTimeString()} · ${esc(l.text)}</li>`).join('')||'<li>Waiting for activity…</li>';
   const held=reviews.filter(r=>r.status==='held'),done=reviews.filter(r=>r.status!=='held');
-  $('list').innerHTML=(held.length?held.map(r=>`<div class="card"><div class="row"><h2>${esc(r.player)} (${r.country}) · ${r.tier}${r.rush?' · rush':''} · ${r.display}</h2><span class="badge held">${left(r.deadline-Date.now())}</span></div>
+  // Redraw the queue only when it changes, so a coach typing a review never loses their place.
+  const sig=reviews.map(r=>r.id+r.status).join();
+  document.querySelectorAll('[data-due]').forEach(b=>b.textContent=left(Number(b.dataset.due)-Date.now()));
+  if(sig===lastSig)return;lastSig=sig;
+  $('list').innerHTML=(held.length?held.map(r=>`<div class="card"><div class="row"><h2>${esc(r.player)} (${r.country}) · ${r.tier}${r.rush?' · rush':''} · ${r.display}</h2><span class="badge held" data-due="${r.deadline}">${left(r.deadline-Date.now())}</span></div>
    <pre>${esc(r.pgn)}</pre>
    <textarea data-id="${r.id}" placeholder="Your annotations: the key mistakes, better moves, and 3 lessons to take away">${esc(drafts[r.id]||'')}</textarea>
    <p class="row"><button onclick="deliver('${r.id}',this)">Deliver review and charge ${r.display}</button><button class="ghost" onclick="expire('${r.id}')">Demo: fast-forward past the deadline</button></p></div>`).join(''):'<div class="card muted">No games waiting. New games appear here as soon as the player\'s card is held.</div>')
    +(done.length?`<div class="card"><h2>Finished</h2>${done.map(r=>`<div class="item"><span>${r.ref} · ${esc(r.player)} · ${r.tier} · ${r.display}</span><span class="badge ${r.status}">${r.status}</span></div>`).join('')}</div>`:'');
-  $('log').innerHTML=feed.map(l=>`<li><span class="tag ${l.source}">${l.source}</span> ${new Date(l.at).toLocaleTimeString()} · ${esc(l.text)}</li>`).join('')||'<li>Waiting for activity…</li>';
 }
 async function deliver(id,b){const t=document.querySelector(`textarea[data-id="${id}"]`);if(!t.value.trim()){t.focus();return}
  b.disabled=true;b.textContent='Capturing payment…';
  const r=await fetch(`/api/reviews/${id}/deliver`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({annotation:t.value})});
- const j=await r.json();if(!r.ok)alert(j.error);delete drafts[id];load()}
-async function expire(id){await fetch(`/api/reviews/${id}/expire`,{method:'POST'});load()}
+ const j=await r.json();if(!r.ok){alert(j.error);b.disabled=false}delete drafts[id];lastSig='';load()}
+async function expire(id){await fetch(`/api/reviews/${id}/expire`,{method:'POST'});lastSig='';load()}
 load();setInterval(load,4000);
 </script></body></html>

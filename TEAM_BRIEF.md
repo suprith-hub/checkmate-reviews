@@ -21,14 +21,15 @@ Club players in the UK, US, Europe, Canada and Australia send **one game** to a 
 |---|---|
 | Player sends a game | Checkout in their currency. The card is **authorised only** (manual capture). |
 | Coach delivers the review | The notes are saved, then the payment is **captured**, and the player gets a Stripe receipt. |
-| No review in 48 hours (12 for rush) | The hold is **released automatically**, and the player pays nothing. |
+| Rush review delivered after the 12-hour promise | Only the standard price is captured (**partial capture**). The rush fee is released automatically. |
+| No review in 48 hours | The hold is **released automatically**, and the player pays nothing. |
 | Coach tries to charge after the deadline | **The server refuses.** The software won't break the rule. |
 
 ## Stripe products working together (judges score "depth")
 1. **Customers:** sign-up creates one, with the player's country and currency.
 2. **Products and Prices with `currency_options`:** clean prices in USD/GBP/EUR/CAD/AUD (£4, not a converted £3.94).
 3. **Checkout:** in the player's currency, with a rush add-on line and custom text above Pay explaining the hold.
-4. **Payment Intents with manual capture:** authorise, then capture or cancel.
+4. **Payment Intents with manual capture and partial capture:** authorise, then capture in full, capture part (late rush), or cancel.
 5. **Webhooks:** feed the coach page's "Live Stripe activity" panel. The app registers its own webhook on deploy.
 6. **Billing meter:** each delivered review records a meter event per player (basis for a future monthly club plan).
 7. **Receipts:** a Stripe receipt link appears on the player's page once charged.
@@ -43,13 +44,15 @@ Left: the live site (player). Right: `/coach.html`. Keep a Stripe dashboard tab 
 1. **Problem (15s):** the pitch above.
 2. **Player (30s):** sign up as a UK player and point out that prices switch to £. Send a game, choose Deep and Rush. Checkout shows £16 and the hold message. Pay with **4242 4242 4242 4242**, any future date, any CVC, and a UK address. The status shows **held**, and the dashboard shows **Uncaptured**.
 3. **Coach (30s):** the game appears in the queue with a countdown, and webhook lines appear in the activity panel. Paste a review and click **Deliver**. The player's page shows **charged**, the notes and a receipt. The dashboard shows **Succeeded**.
-4. **The trust rule (20s):** send a second game and click **fast-forward past the deadline**. It shows **released**, and "you were not charged". "After the deadline even the coach can't charge."
+4. **The trust rule (30s):**
+   - **The wow:** on the first (rush) game, click **"fast-forward 13 hours (miss the rush)"** *before* delivering. The badge turns to "Rush missed", and Deliver says "charge standard price only". Deliver: the player is charged £12, not £16, and the £4 is released. Show the payment in Stripe: £16 authorised, £12 captured. "The coach was late, so the software gave the rush fee back. Nobody had to ask."
+   - Then send a second game and click **fast-forward past the deadline**. It shows **released**, and "you were not charged". "After 48 hours even the coach can't charge."
 5. **Close (10s):** "Players only pay for reviews they get; the academy gets paid the moment a coach delivers."
 
 ## Wow factors (status)
 - ✅ **Built:** the hold, then charge on delivery, then auto-release, plus the late-charge refusal (the hard trust rule).
 - ✅ **Built:** five currencies with clean local prices; webhooks visible live; a Billing meter per review.
-- 🟡 **Proposed, not built yet:** *late rush means the rush fee is dropped automatically*, using **partial capture** (`amount_to_capture`). A rush review delivered after 12 hours is charged £12, not £16, and the £4 hold is released. **Only claim this if we build it.**
+- ✅ **Built and tested:** *late rush means the rush fee is dropped automatically*, using **partial capture** (`amount_to_capture`). A rush review delivered after 12 hours is charged the standard price, and Stripe releases the rush part of the hold. Tested: £8.00 authorised, £4.00 captured, £4.00 released.
 - 🟡 **Proposed, not built yet:** coach referral codes (Stripe promotion codes in Checkout).
 - If asked "what's next": a monthly club plan for frequent players, billed from the meter we already record; Chess.com/Lichess link import; an interactive board for the review.
 

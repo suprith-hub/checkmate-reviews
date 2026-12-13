@@ -9,7 +9,8 @@ Club players in the US, UK, Europe, Canada and Australia want a strong coach to 
 |---|---|
 | Player sends a game | Checkout in the player's currency, Payment Intent with `capture_method: manual`. The card is **authorised, not charged**. |
 | Coach delivers the annotated review | The notes are written to the Payment Intent, then `paymentIntents.capture`. The player is **charged** and gets a Stripe receipt. |
-| No review by the deadline (48h, 12h for rush) | `paymentIntents.cancel`. The hold is **released**. After this the coach *cannot* charge, even by clicking Deliver. |
+| Rush review delivered after the 12h promise | `paymentIntents.capture` with `amount_to_capture` = standard price. The rush fee is **released automatically** (partial capture). |
+| No review within 48h | `paymentIntents.cancel`. The hold is **released**. After this the coach *cannot* charge, even by clicking Deliver. |
 
 The academy sells its own coaching service to its own customers and is the merchant of record. Nothing is held for or paid out to third parties.
 

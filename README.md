@@ -1,5 +1,7 @@
 # Checkmate Reviews
 
+**Demo video (1:55):** [demo/checkmate-reviews-demo.mp4](demo/checkmate-reviews-demo.mp4) · **Live:** https://checkmate-reviews-production.up.railway.app
+
 **One chess game, reviewed by a coach in Bengaluru. You pay only when the review arrives.**
 
 Club players in the US, UK, Europe, Canada and Australia want a strong coach to look at *one* game, but coaching is sold as monthly courses. Checkmate Reviews lets them send a single game to a coach at Battle Chess Skool (an academy in Bengaluru with students in 20 countries) for $5–$15, in their own currency.

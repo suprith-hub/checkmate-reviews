@@ -41,6 +41,20 @@ Dispute test card: `4000 0000 0000 0259` (opens a dispute when the payment is ca
 
 **The nine Stripe APIs, if asked:** Customers · Prices (currency_options) · Checkout · Payment Intents (manual + partial capture) · Webhooks · Disputes · Promotion codes · Payment Links · Billing meters.
 
+## Cross-border story: the main points to say
+
+| Moment | What the judge sees | What you say |
+|---|---|---|
+| Sign-up | Pick **United Kingdom**, then **United States**: prices flip between **£4 / £12** and **$5 / $15** | "A buyer abroad pays in their own currency, at a clean local price. Stripe **Prices with currency_options**, five currencies. India isn't even offered: this is an export." |
+| Checkout | Stripe-hosted page in **GBP** with a UK billing address | "Stripe **Checkout** handles international cards, 3D Secure and the billing details an Indian exporter needs. We never touch card data." |
+| Pay | Status: **held** | "Trust across borders: a UK parent paying a coach 8,000 km away risks nothing. The card is only **authorised**." |
+| Deliver | **Charged** plus a Stripe **receipt** | "Money moves only when the work crosses back. The academy in Bengaluru is paid on delivery, with no invoices or wires." |
+| Late or no review | **£12 instead of £16**, or **released** | "The rules are enforced by software, not by trust in a stranger: **partial capture** and **cancel**." |
+| Dispute | **Disputed, evidence sent** | "Cross-border chargebacks usually kill small exporters. Ours are answered automatically with the delivered review." |
+| Booking link | **QR code** | "A coach puts this on a flyer at a London tournament: the same rules, in the player's currency." |
+
+**One line to close the cross-border point:** "A player in London and a coach in Bengaluru who've never met can trade a £4 service safely, because Stripe holds the card and our rules decide when money moves."
+
 ## C. If something goes wrong
 - **A page looks stale:** refresh. Pages update every 3–5 seconds on their own.
 - **Checkout asks for 3D Secure:** click "Complete" in Stripe's test window.

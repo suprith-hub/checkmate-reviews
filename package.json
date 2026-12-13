@@ -1,8 +1,9 @@
 {
   "name": "checkmate-reviews",
-  "version": "1.0.0",
-  "description": "Pay-on-delivery chess game reviews from Indian coaches, built on Stripe",
+  "version": "1.1.0",
+  "description": "One chess game reviewed by a coach in Bengaluru; the card is held at checkout and charged only on delivery",
   "main": "server.js",
   "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
   "dependencies": { "dotenv": "^16.4.5", "express": "^4.19.2", "stripe": "^16.12.0" }
 }

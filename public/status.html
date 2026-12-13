@@ -1,18 +1,26 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Your review · Checkmate Reviews</title><link rel="stylesheet" href="styles.css"></head><body><div class="wrap">
+<title>Your review · Checkmate Reviews</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="nav"><div class="wrap row"><a class="brand" href="/">♟ Checkmate Reviews</a><a href="/play.html">My games</a></div></nav>
+<div class="wrap">
 <h1>Your game review</h1><p class="sub">This page updates on its own.</p>
-<div class="card" id="c">Loading…</div>
-<p><a href="/">Send another game</a></p>
+<div class="card" id="c">Confirming your payment…</div>
+<p><a href="/play.html">Send another game</a></p>
 </div>
 <script>
-const id=new URLSearchParams(location.search).get('id');
-const msg={awaiting_payment:'Confirming your card…',held:'Your card is held, not charged. A coach is reviewing your game.',charged:'Review delivered. Your card has now been charged.',released:'No review arrived in time. The hold was released and you were not charged.'};
-async function load(){const r=await (await fetch('/api/reviews/'+id)).json();
- const amt='$'+(r.amount/100).toFixed(2);
- const due=r.deadline?new Date(r.deadline).toLocaleString():'';
- c.innerHTML=`<div class="row"><h2>Review ${r.id} · ${r.tier}${r.rush?' · rush':''}</h2><span class="badge ${r.status}">${r.status.replace('_',' ')}</span></div>
- <p>${msg[r.status]}</p><p><strong>Amount:</strong> ${amt}${r.status==='held'?' (held)':''}${due&&r.status==='held'?`<br><strong>Review due by:</strong> ${due}`:''}</p>
- ${r.annotation?`<h2>Coach notes from ${r.coach}</h2><pre>${r.annotation.replace(/</g,'&lt;')}</pre>`:''}`;
+const q=new URLSearchParams(location.search);let id=q.get('id');
+const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const msg={held:'Your card is held, not charged. A coach is reviewing your game.',charged:'Your review has been delivered, and your card has now been charged.',released:'No review arrived in time. The hold was released and you were not charged.'};
+async function load(){
+  if(!id){const s=await (await fetch('/api/session/'+q.get('session_id'))).json();if(!s.id)return;id=s.id;history.replaceState(null,'','/status.html?id='+id)}
+  const r=await (await fetch('/api/reviews/'+id)).json();if(r.error){c.textContent=r.error;return}
+  const due=new Date(r.deadline).toLocaleString();
+  c.innerHTML=`<div class="row"><h2>Review ${r.ref} · ${r.tier}${r.rush?' · rush':''}</h2><span class="badge ${r.status}">${r.status}</span></div>
+  <p>${msg[r.status]}</p>
+  <p><strong>Amount:</strong> ${r.display} ${r.status==='held'?'(authorised, not charged)':r.status==='released'?'(released)':'(charged)'}${r.status==='held'?`<br><strong>Review due by:</strong> ${due}`:''}</p>
+  ${r.receiptUrl&&r.status==='charged'?`<p><a href="${r.receiptUrl}" target="_blank" rel="noopener">View your Stripe receipt</a></p>`:''}
+  ${r.releaseReason&&r.status==='released'?`<p class="small muted">${esc(r.releaseReason)}</p>`:''}
+  ${r.annotation?`<h2>Notes from ${esc(r.coach)}</h2><pre>${esc(r.annotation)}</pre>`:''}
+  <details><summary class="small muted">Your game</summary><pre>${esc(r.pgn)}</pre></details>`;
 }
 load();setInterval(load,3000);
 </script></body></html>

@@ -1,33 +1,52 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Checkmate Reviews</title><link rel="stylesheet" href="styles.css"></head><body><div class="wrap">
-<h1>♟ Checkmate Reviews</h1>
-<p class="sub">Send one game to a titled coach at Battle Chess Skool, Bengaluru. Pay only when your review arrives.</p>
+<title>Checkmate Reviews · one game, one coach, pay on delivery</title><link rel="stylesheet" href="styles.css"></head><body>
+<nav class="nav"><div class="wrap row"><a class="brand" href="/">♟ Checkmate Reviews</a><span><a href="/play.html">My games</a> · <a href="/coach.html">Coach queue</a></span></div></nav>
+<div class="wrap">
+<h1>Get one chess game reviewed by a coach in Bengaluru.<br>Pay only when the review arrives.</h1>
+<p class="sub">For club players in the US, UK, Europe, Canada and Australia. Coaches from Battle Chess Skool, an academy that already teaches students in 20 countries. No monthly course, no subscription.</p>
 <div class="promise">
-  <div><strong>1. Upload your game</strong><br>Paste the PGN from Lichess or Chess.com.</div>
-  <div><strong>2. Your card is held, not charged</strong><br>Nothing is taken until the coach delivers.</div>
-  <div><strong>3. No review in 48 hours?</strong><br>The hold is released automatically.</div>
+  <div><strong>1. Send your game</strong><br>Paste the PGN from Lichess or Chess.com.</div>
+  <div><strong>2. Your card is held, not charged</strong><br>Pay in your own currency. Nothing is taken yet.</div>
+  <div><strong>3. Charged on delivery</strong><br>The coach's annotated review arrives, then you're charged.</div>
+  <div><strong>4. No review in 48 hours?</strong><br>The hold is released automatically. You pay nothing.</div>
 </div>
+<div class="grid2">
 <form class="card" id="f">
-  <label for="name">Your name</label><input id="name" required placeholder="Alex from Manchester">
+  <h2>Create your account</h2>
+  <label for="name">Your name</label><input id="name" required placeholder="Alex Morgan">
   <label for="email">Email</label><input id="email" type="email" required placeholder="alex@example.com">
-  <label for="pgn">Your game (PGN)</label>
-  <textarea id="pgn" required>1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3#</textarea>
-  <label>Review type</label>
-  <div class="tiers">
-    <label class="tier on"><input type="radio" name="tier" value="quick" checked>Quick review<div class="price">$5</div>Key mistakes and 3 lessons</label>
-    <label class="tier"><input type="radio" name="tier" value="deep">Deep review<div class="price">$15</div>Move-by-move notes and a voice note</label>
-  </div>
-  <label><input type="checkbox" id="rush" style="width:auto"> Rush: within 12 hours (+$5)</label>
-  <p><button type="submit" id="go">Hold my card and send the game</button></p>
-  <p class="sub" id="err"></p>
+  <label for="country">Country</label><select id="country" required></select>
+  <p class="sub small" id="cur"></p>
+  <p><button type="submit" id="go">Sign up and send a game</button></p>
+  <p class="err" id="err"></p>
+  <p class="small muted">Already signed up? Use the same email to sign back in.</p>
 </form>
+<div class="card">
+  <h2>Prices in <span id="curcode">USD</span></h2>
+  <table class="prices">
+    <tr><td><strong>Quick review</strong><br><span class="muted">Key mistakes and 3 lessons</span></td><td id="p-quick"></td></tr>
+    <tr><td><strong>Deep review</strong><br><span class="muted">Move-by-move notes and a voice note</span></td><td id="p-deep"></td></tr>
+    <tr><td><strong>Rush add-on</strong><br><span class="muted">Within 12 hours instead of 48</span></td><td id="p-rush">+</td></tr>
+  </table>
+  <p class="small muted">Card payments through Stripe Checkout. Prices are set in USD, GBP, EUR, CAD and AUD so you never see an odd converted amount.</p>
+</div>
+</div>
 </div>
 <script>
-document.querySelectorAll('.tier input').forEach(i=>i.addEventListener('change',()=>{document.querySelectorAll('.tier').forEach(t=>t.classList.toggle('on',t.contains(document.querySelector('.tier input:checked'))))}));
-document.getElementById('f').addEventListener('submit',async e=>{
-  e.preventDefault();const b=document.getElementById('go');b.disabled=true;b.textContent='Opening secure checkout…';
-  const body={playerName:name.value,email:email.value,pgn:pgn.value,tier:document.querySelector('.tier input:checked').value,rush:rush.checked};
-  const r=await fetch('/api/reviews',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const j=await r.json();if(j.url){location=j.url}else{err.textContent=j.error||'Something went wrong';b.disabled=false;b.textContent='Hold my card and send the game'}
+const $=id=>document.getElementById(id);
+async function prices(country){
+  const c=await (await fetch('/api/config?country='+country)).json();
+  if(!$('country').options.length){$('country').innerHTML=c.countries.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');$('country').value=country}
+  $('curcode').textContent=c.currency.toUpperCase();$('p-quick').textContent=c.prices.quick;$('p-deep').textContent=c.prices.deep;$('p-rush').textContent='+'+c.prices.rush;
+  $('cur').textContent='You will pay in '+c.currency.toUpperCase()+'.';
+}
+$('country').addEventListener('change',e=>prices(e.target.value));
+prices('GB');
+const me=JSON.parse(localStorage.getItem('cm_me')||'null');if(me){$('go').textContent='Continue as '+me.name;}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();$('go').disabled=true;$('err').textContent='';
+  const r=await fetch('/api/signup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('name').value,email:$('email').value,country:$('country').value})});
+  const j=await r.json();if(!r.ok){$('err').textContent=j.error;$('go').disabled=false;return}
+  localStorage.setItem('cm_me',JSON.stringify(j));location='/play.html';
 });
 </script></body></html>

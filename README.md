@@ -1,21 +1,43 @@
 # Checkmate Reviews
 
-Club players abroad send one chess game to a coach at Battle Chess Skool (Bengaluru) and pay only when the annotated review arrives.
+**One chess game, reviewed by a coach in Bengaluru. You pay only when the review arrives.**
 
-## The trust rule
-- The player's card is **held** at upload (Checkout with `capture_method: manual`).
-- The card is **charged** only when the coach delivers the review (`paymentIntents.capture`).
-- If no review arrives within 48 hours (12 for rush), the hold is **released automatically** (`paymentIntents.cancel`).
+Club players in the US, UK, Europe, Canada and Australia want a strong coach to look at *one* game, but coaching is sold as monthly courses. Checkmate Reviews lets them send a single game to a coach at Battle Chess Skool (an academy in Bengaluru with students in 20 countries) for $5–$15, in their own currency.
 
-## Stripe products used
-Checkout, Payment Intents with manual capture, webhooks (`checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.canceled`).
+## The rule the software enforces
+| Moment | What happens in Stripe |
+|---|---|
+| Player sends a game | Checkout in the player's currency, Payment Intent with `capture_method: manual`. The card is **authorised, not charged**. |
+| Coach delivers the annotated review | The notes are written to the Payment Intent, then `paymentIntents.capture`. The player is **charged** and gets a Stripe receipt. |
+| No review by the deadline (48h, 12h for rush) | `paymentIntents.cancel`. The hold is **released**. After this the coach *cannot* charge, even by clicking Deliver. |
 
-## Run it
+The academy sells its own coaching service to its own customers and is the merchant of record. Nothing is held for or paid out to third parties.
+
+## Stripe products working together
+1. **Customers**: sign-up creates a Stripe Customer with the player's country and currency.
+2. **Products and Prices with `currency_options`**: one Price per item with clean amounts in USD, GBP, EUR, CAD and AUD (e.g. £4 / €5 / $5, not converted odd amounts).
+3. **Checkout** with the player's currency, a rush add-on line item, and custom text on the pay button explaining the hold.
+4. **Payment Intents with manual capture**: authorise, then capture on delivery or cancel on timeout.
+5. **Webhooks**: `checkout.session.completed`, `payment_intent.amount_capturable_updated`, `payment_intent.succeeded`, `payment_intent.canceled` and `customer.created` drive the coach's live activity feed. On a public host the app registers its own webhook endpoint when it starts.
+6. **Billing meter**: every delivered review records a `chess_review_delivered` meter event for the player. This is the basis for a monthly club plan for heavy users.
+7. **Receipts**: the player gets the Stripe receipt link once charged.
+
+Stripe is the system of record: each review lives on its Payment Intent (status and metadata), so the app needs no database and survives restarts.
+
+## Who pays and how much
+- **Players**: club players and juniors' parents abroad. Quick review $5 / £4 / €5, deep review $15 / £12 / €14, rush add-on +$5.
+- **The academy**: gets paid the moment a coach delivers, with no chasing invoices and no refunds to process for late work.
+
+## Run it locally
 ```bash
 npm install
-cp .env.example .env            # add your sk_test key
-stripe listen --forward-to localhost:4242/webhook   # copy the whsec_ into .env
+cp .env.example .env      # add your sk_test_ key
 npm start
 ```
-Player page: http://localhost:4242 · Coach queue: http://localhost:4242/coach.html
+Player: http://localhost:4242 · Coach queue: http://localhost:4242/coach.html
 Test card: 4242 4242 4242 4242, any future date, any CVC.
+
+Locally, webhooks are optional: pages read state straight from Stripe. To see them locally, run `stripe listen --forward-to localhost:4242/webhook` and put the `whsec_` in `.env`.
+
+## Deploy (Render)
+New Web Service from this repo, build `npm install`, start `npm start`, and set the `STRIPE_SECRET_KEY` environment variable. The public URL and webhook endpoint are detected and set up automatically.

@@ -12,35 +12,34 @@ Dispute test card: `4000 0000 0000 0259` (opens a dispute when the payment is ca
 5. Use a **new email** for the demo player (e.g. `demo1@example.com`). The referral code only works on a first order, and a fresh player keeps "My reviews" clean.
 6. Have a game ready to paste. A Lichess or Chess.com game link works, or use the sample PGN already in the box.
 
-## B. Demo (about 2 minutes)
+## B. Live demo (about 2 minutes): say the wow, name the Stripe API, end on evals
 
-**1. Problem (15s)**
-"Chess.com's Game Review tells you the blunder. Our coach tells you the habit behind it, and you only pay when they do. Club players in the UK and US send one game to a coach at Battle Chess Skool in Bengaluru, an academy with students in 20 countries."
+**1. Hook (15s)**
+"Chess.com's engine tells you the blunder. A human coach tells you the habit behind it. Club players abroad send one game to a coach at Battle Chess Skool in Bengaluru, and pay only when the review arrives. Built on **nine Stripe APIs**, with **23 evals passing**."
 
 **2. Player signs up and pays (30s)** in Window 1
-- Sign up as a UK player. "Prices switch to pounds: clean local prices in five currencies."
-- Paste the game, add rating `1200` and a question. Pick **Deep review**, tick **Rush**.
-- In Checkout: point to **£16**, the **Add promotion code** box (type `ARJUN50` to show 50% off; optional) and the message above Pay.
-- Pay with 4242. Status page: **held**. "My card is authorised, not charged." In Stripe: **Uncaptured**.
+- Sign up, United Kingdom. Say: "**Stripe Customer** created. **Prices** in five currencies with currency_options, so it's £4, not £3.94."
+- Keep the sample game, rating `1200`, a question, **Deep review + Rush**. Say: "Chess.com and Lichess links work too, and every PGN is validated move by move."
+- Checkout: "**Stripe Checkout** in pounds, **promotion codes**" (optionally type `ARJUN50`), "and the rule is right above Pay."
+- Pay with 4242. **WOW #1:** "The card is **held, not charged**: a **manual-capture Payment Intent**." Show **Uncaptured** in Stripe.
 
-**3. Coach is late on the rush, and the software makes it right (30s)** in Window 2
-- The game appears with the rating, the question and an analysis-board link. Point to the webhook lines in "Live Stripe activity".
-- Click **"fast-forward 13 hours (miss the rush)"**. The badge says "Rush missed", and the button says "charge standard price only".
-- Paste a short review and click **Deliver**.
-- Window 1: **charged £12 instead of £16; the rush fee was released automatically**, plus the notes and a Stripe receipt link. In Stripe: **£16 authorised, £12 captured**.
-- "Partial capture: the coach was late, so the rush fee went back. Nobody had to ask."
+**3. WOW #2: late rush, automatic discount (30s)** in Window 2
+- Point to the rating, the question, the analysis-board link and the **webhook** lines in the live feed.
+- Click **fast-forward 13 hours (miss the rush)**, write one line, click **Deliver**.
+- Window 1 shows **£12 instead of £16**. Say: "**Partial capture**: the coach was late, so the rush fee was released automatically. Nobody had to ask." Show £16 authorised and £12 captured in Stripe.
 
-**4. No review means no charge, and even the coach can't charge (20s)**
-- Window 1: send a second game (Quick). Pay with 4242.
-- Window 2: **"fast-forward past the deadline"**. Status **released**, "you were not charged". In Stripe: **Canceled**.
-- "After 48 hours the server refuses to charge, even if the coach clicks Deliver."
+**4. Trust rule (20s)**
+- Window 1: send a Quick game and pay. Window 2: **fast-forward past the deadline**. It shows **Released, not charged**.
+- Say: "After 48 hours the **Payment Intent is cancelled**, and the server refuses any late charge."
 
-**5. The coach is protected too (15s)**
-- "If a player tells their bank 'I never got it', the delivered review is sent as evidence automatically, using Stripe's Disputes API." (Optional live proof: pay a third game with `4000 0000 0000 0259` and deliver. Within about a minute the feed shows "dispute opened… evidence sent", and Stripe shows the dispute **Under review**.)
-- Point to **Your booking link** and the QR code: "Each coach shares this on WhatsApp or on a tournament flyer in London. Same rules."
+**5. WOW #3: the coach is protected (15s)** in Window 2
+- Point to the review marked **"disputed, evidence sent"**. Say: "If a player disputes, the **Disputes API** answers with the delivered review automatically."
+- Point to the QR code. Say: "Each coach shares a **Payment Link** and QR code. Every delivery is counted on a **Billing meter**."
 
-**6. Close (10s)**
-"Customers, five-currency Prices, Checkout, manual and partial capture, webhooks, Disputes, promotion codes, Payment Links and a Billing meter, working together. 23 evals check on every payment that the rules were never broken. Players only pay for reviews they get, and coaches get paid the moment they deliver."
+**6. Close on evals (10s)**
+"**23 of 23 evals pass**, and they check every real payment: never charged without a review, never more than authorised, never after the deadline. Players pay only for reviews they get, and coaches get paid the moment they deliver."
+
+**The nine Stripe APIs, if asked:** Customers · Prices (currency_options) · Checkout · Payment Intents (manual + partial capture) · Webhooks · Disputes · Promotion codes · Payment Links · Billing meters.
 
 ## C. If something goes wrong
 - **A page looks stale:** refresh. Pages update every 3–5 seconds on their own.

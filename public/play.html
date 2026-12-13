@@ -8,7 +8,7 @@
   <h2>Send a game for review</h2>
   <label for="pgn">Your game: Chess.com or Lichess link, or the PGN</label>
   <p class="small muted" style="margin:0 0 6px">On Chess.com: open the game, then Share and copy the link. On Lichess: copy the address bar.</p>
-  <textarea id="pgn" required>[Event "Club rapid"]
+  <textarea id="pgn" class="game" required>[Event "Club rapid"]
 [White "Alex Morgan"]
 [Black "Club opponent"]
 [Result "0-1"]
@@ -16,14 +16,14 @@
 1. e4 e5 2. Nf3 Nc6 3. Bc4 Nd4 4. Nxe5 Qg5 5. Nxf7 Qxg2 6. Rf1 Qxe4+ 7. Be2 Nf3# 0-1</textarea>
   <div class="grid2">
     <div><label for="rating">Your rating (optional)</label><input id="rating" type="number" min="100" max="3300" placeholder="1200"></div>
-    <div><label for="goal">One question for the coach (optional)</label><input id="goal" maxlength="200" placeholder="Why do I keep losing in the middlegame?"></div>
+    <div><label for="goal">One question for the coach (optional)</label><input id="goal" maxlength="200" placeholder="e.g. Where did I go wrong?"></div>
   </div>
   <label>Review type</label>
   <div class="tiers">
     <label class="tier on"><input type="radio" name="tier" value="quick" checked>Quick review<div class="price" id="p-quick"></div>Key mistakes and 3 lessons</label>
     <label class="tier"><input type="radio" name="tier" value="deep">Deep review<div class="price" id="p-deep"></div>Move-by-move notes and a voice note</label>
   </div>
-  <label class="inline"><input type="checkbox" id="rush"> Rush: review within 12 hours (<span id="p-rush"></span>), or the rush fee is dropped automatically</label>
+  <label class="inline"><input type="checkbox" id="rush"><span>Rush: review within 12 hours (<span id="p-rush"></span>), or the rush fee is dropped automatically</span></label>
   <p><button type="submit" id="go">Hold my card and send the game</button></p>
   <p class="small muted">You're charged only when the review is delivered. No review in time means the hold is released. Have a referral code from a coach? Enter it at checkout.</p>
   <p class="err" id="err"></p>

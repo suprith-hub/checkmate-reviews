@@ -26,3 +26,5 @@ a{color:var(--ink)}.small{font-size:.875rem}.muted{color:var(--muted)}.err{color
 h1{line-height:1.2}
 @media(max-width:760px){.grid2,.grid2.wide{grid-template-columns:1fr}}
 .qr svg{width:160px;height:160px}
+.inline{align-items:flex-start}.inline input{margin-top:4px;flex:none}textarea.game{min-height:190px}
+.badge{white-space:nowrap;flex:none}
